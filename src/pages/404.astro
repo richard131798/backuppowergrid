@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+---
+<BaseLayout title={`Page Not Found | ${SITE.name}`} noindex={true} pageType="404">
+  <section class="mx-auto max-w-2xl px-4 py-20 text-center space-y-4">
+    <div class="font-mono text-xs uppercase tracking-widest" style="color:var(--warn)">ERROR 404 · CIRCUIT OPEN</div>
+    <h1 class="text-3xl font-medium" style="color:var(--ink)">Page Not Found</h1>
+    <p class="text-sm" style="color:var(--muted)">The requested power station spec or outage guide moved or does not exist.</p>
+    <div class="flex items-center justify-center gap-3 pt-2">
+      <a href="/" class="ui-btn-primary px-5 py-2.5 text-sm">Open Load Panel →</a>
+      <a href="/stations/" class="ui-btn-secondary px-4 py-2.5 font-mono text-xs">16 Stations</a>
+    </div>
+  </section>
+  <script is:inline>
+    (function () {
+      try {
+        var n = Number(sessionStorage.getItem('_404_cnt') || '0');
+        if (n >= 5) return;
+        sessionStorage.setItem('_404_cnt', String(n + 1));
+      } catch (e) {}
+      fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ type: 'not_found', path: location.pathname }) }).catch(function () {});
+    })();
+  </script>
+</BaseLayout>

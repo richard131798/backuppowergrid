@@ -1,0 +1,341 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  APPLIANCES,
+  STATIONS,
+  calculateLoadMetrics,
+  estimateRuntimeHours,
+  type PowerStation,
+} from '../../data/stations';
+import { COMPARISONS } from '../../data/comparisons';
+
+interface Props {
+  station: PowerStation;
+}
+
+const { station } = Astro.props;
+
+const candidateTitle = `${station.fullName} Specs: ${station.wh}Wh ${station.contW}W`;
+const safeTitle =
+  candidateTitle.length <= 57
+    ? candidateTitle
+    : `${station.fullName} - ${station.wh}Wh Specs`;
+
+const effPct = station.voltageMode === 'DC Only' ? 92 : 85;
+const usableWh = Math.round(station.wh * (effPct / 100));
+const idleTareW = station.voltageMode === 'DC Only' ? 3 : station.wh >= 3000 ? 35 : station.wh >= 2000 ? 22 : 14;
+const solarDenom = station.solarInputW * 0.8;
+let solarHrs = 'N/A';
+if (solarDenom > 0) {
+  solarHrs = (station.wh / solarDenom).toFixed(1);
+}
+const dailyYears = (station.cycles / 365).toFixed(1);
+const presetQuery = `/?loads=${encodeURIComponent(station.presetLoadIds.join(','))}&hours=8`;
+
+const applianceRuntimes = APPLIANCES.map((app) => {
+  const m = calculateLoadMetrics([app.id], 8);
+  const hrs = estimateRuntimeHours(station, m);
+  const canRun =
+    !(app.requiresAc && station.voltageMode === 'DC Only') &&
+    station.contW >= app.runningW &&
+    station.surgeW >= app.surgeW;
+  return { app, hrs, canRun };
+});
+
+const fridgeRow = applianceRuntimes.find((r) => r.app.id === 'fridge')!;
+const cpapRow = applianceRuntimes.find((r) => r.app.id === 'cpap')!;
+
+const faqs = [
+  {
+    q: `How long does the ${station.fullName} run a full-size refrigerator?`,
+    a: fridgeRow.canRun
+      ? `At ${effPct}% inverter efficiency and ${idleTareW}W standby tare, the ${station.fullName} (${station.wh}Wh) runs a 180W cycling refrigerator (~81W average draw) for approximately ${fridgeRow.hrs} hours on a single charge.`
+      : `The ${station.fullName} is a ${station.voltageMode} unit (${station.contW}W limit) and cannot power a 120V AC refrigerator compressor.`,
+  },
+  {
+    q: `How fast does the ${station.fullName} recharge via solar and AC wall power?`,
+    a: `From a standard 120V wall outlet, the ${station.fullName} recharges in roughly ${station.acChargeMin} minutes. With ${station.solarInputW}W of solar input at 80% real-world panel derating, a full 0% to 100% recharge takes about ${solarHrs} peak sun hours.`,
+  },
+  {
+    q: `How many years will the ${station.fullName} ${station.chemistry} battery last?`,
+    a: `Rated for ${station.cycles} charge cycles, daily cycling equates to roughly ${dailyYears} years of service before reaching end-of-cycle capacity retention, backed by a ${station.warrantyYears}-year manufacturer warranty.`,
+  },
+];
+
+const relatedComps = COMPARISONS.filter(
+  (c) => c.stationASlug === station.slug || c.stationBSlug === station.slug
+);
+const siblingStations = STATIONS.filter(
+  (s) => s.slug !== station.slug && s.tier === station.tier
+).slice(0, 3);
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Stations', item: `${SITE.url}/stations/` },
+    { '@type': 'ListItem', position: 3, name: station.fullName, item: `${SITE.url}/stations/${station.slug}/` },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const articleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: safeTitle,
+  description: station.uniqueIntro,
+  author: { '@type': 'Organization', name: SITE.name },
+  publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+  mainEntityOfPage: `${SITE.url}/stations/${station.slug}/`,
+};
+
+const fridgeLabel = fridgeRow.canRun ? `${fridgeRow.hrs} hrs` : 'N/A (DC Only)';
+const formulaBlock = [
+  `# ${station.fullName} Real-World Runtime Formula`,
+  `Rated Capacity   = ${station.wh} Wh (${station.chemistry}, ${station.cycles} cycles / ~${dailyYears} yrs daily)`,
+  `Conversion Eff.  = ${effPct}% (${usableWh} Wh net deliverable)`,
+  `Standby Tare     = ${idleTareW} W continuous inverter overhead`,
+  `Inverter Ceiling = ${station.contW} W continuous / ${station.surgeW} W peak surge (${station.voltageMode})`,
+  `Solar Recharge   = ${station.solarInputW} W max -> ~${solarHrs} hrs at 80% panel yield`,
+  `CPAP Runtime     = ${cpapRow.hrs} hrs | Fridge Runtime = ${fridgeLabel}`,
+].join('\n');
+
+export function getStaticPaths() {
+  return STATIONS.map((station) => ({
+    params: { slug: station.slug },
+    props: { station },
+  }));
+}
+---
+
+<BaseLayout
+  title={safeTitle}
+  description={`${station.fullName} electrical teardown: ${station.wh}Wh ${station.chemistry}, ${station.contW}W continuous / ${station.surgeW}W surge, ${station.cycles} cycles, ${station.solarInputW}W solar, ${station.weightLbs} lbs.`}
+  jsonLd={[breadcrumbLd, articleLd, faqLd]}
+  nextSteps={[
+    {
+      href: presetQuery,
+      label: 'Interactive Load Panel',
+      title: `Test ${station.shortLabel} Against Your Appliances`,
+      desc: 'Toggle CPAP, fridge, Starlink, sump pump, and RV AC to inspect live surge margin.',
+    },
+    ...(relatedComps[0]
+      ? [
+          {
+            href: `/compare/${relatedComps[0].slug}/`,
+            label: 'Head-to-Head',
+            title: relatedComps[0].shortTitle,
+            desc: relatedComps[0].winnerHeadline,
+          },
+        ]
+      : []),
+    {
+      href: '/#matrix',
+      label: '16-Model Matrix',
+      title: 'Compare All 16 Power Stations',
+      desc: 'Filter by brand, 240V split-phase, 10ms UPS, weight, and live outage runtime.',
+    },
+  ]}
+>
+  <article class="mx-auto max-w-6xl px-3 py-6 sm:px-6 sm:py-8 space-y-6">
+    <!-- Breadcrumb -->
+    <nav aria-label="Breadcrumb" class="font-mono text-[11px] flex flex-wrap items-center gap-1.5" style="color:var(--muted)">
+      <a href="/" class="hover:underline">Home</a>
+      <span>/</span>
+      <a href="/stations/" class="hover:underline">Stations</a>
+      <span>/</span>
+      <span style="color:var(--ink)">{station.fullName}</span>
+    </nav>
+
+    <!-- Header + Primary Conversion Strip -->
+    <header class="panel-box p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-8 space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
+          <span class="px-2 py-0.5 font-bold" style="background:color-mix(in srgb, var(--accent) 16%, transparent);color:var(--accent);border:1px solid var(--accent);border-radius:3px">
+            {station.brand}
+          </span>
+          <span style="color:var(--muted)">{station.chemistry} · {station.cycles} CYCLES</span>
+          <span style="color:var(--warn)">{station.voltageMode}</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-medium leading-tight" style="color:var(--ink)">
+          {station.fullName} — Hardware Spec Teardown
+        </h1>
+        <p class="text-sm sm:text-base leading-relaxed" style="color:var(--muted)">
+          {station.uniqueIntro}
+        </p>
+      </div>
+
+      <div class="lg:col-span-4 panel-inset p-4 space-y-3">
+        <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--accent)">
+          BEST USE CASE
+        </div>
+        <div class="text-sm font-semibold leading-snug" style="color:var(--ink)">
+          {station.bestFor}
+        </div>
+        <div class="flex flex-col gap-2">
+          <a
+            href={`/api/go?p=${station.affiliateSlug}&pos=station_hero_${station.slug}`}
+            target="_blank"
+            rel="sponsored nofollow noopener"
+            class="ui-btn-primary text-center px-3.5 py-2.5 text-xs sm:text-sm"
+          >
+            {station.ctaLabel}
+          </a>
+          <a
+            href={presetQuery}
+            class="ui-btn-secondary text-center px-3 py-2 font-mono text-xs"
+          >
+            Simulate Load in Panel →
+          </a>
+        </div>
+        <p class="font-mono text-[10px] leading-relaxed" style="color:var(--muted)">
+          FTC Disclosure: Outbound partner link may earn a commission at no extra cost to you.
+        </p>
+      </div>
+    </header>
+
+    <!-- 4-Cell Core Hardware Telemetry Grid -->
+    <section aria-label="Core electrical specifications" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="panel-box p-3.5">
+        <div class="font-mono text-[10px] uppercase" style="color:var(--muted)">CAPACITY / USABLE</div>
+        <div class="mt-1 font-mono text-lg font-semibold tabular-nums" style="color:var(--ink)">{station.wh} Wh</div>
+        <div class="font-mono text-[11px]" style="color:var(--accent)">{usableWh} Wh net ({effPct}%) · Max {station.maxExpandableWh} Wh</div>
+      </div>
+      <div class="panel-box p-3.5">
+        <div class="font-mono text-[10px] uppercase" style="color:var(--muted)">INVERTER CONT / SURGE</div>
+        <div class="mt-1 font-mono text-lg font-semibold tabular-nums" style="color:var(--ink)">{station.contW} W</div>
+        <div class="font-mono text-[11px]" style="color:var(--warn)">{station.surgeW} W peak surge · {station.voltageMode}</div>
+      </div>
+      <div class="panel-box p-3.5">
+        <div class="font-mono text-[10px] uppercase" style="color:var(--muted)">SOLAR / AC RECHARGE</div>
+        <div class="mt-1 font-mono text-lg font-semibold tabular-nums" style="color:var(--ink)">{station.solarInputW} W Solar</div>
+        <div class="font-mono text-[11px]" style="color:var(--muted)">{station.acChargeMin} min AC · ~{solarHrs} hrs sun</div>
+      </div>
+      <div class="panel-box p-3.5">
+        <div class="font-mono text-[10px] uppercase" style="color:var(--muted)">UPS / WEIGHT / WARRANTY</div>
+        <div class="mt-1 font-mono text-lg font-semibold tabular-nums" style="color:var(--ink)">
+          {station.upsMs !== null ? `${station.upsMs} ms UPS` : 'DC Only'}
+        </div>
+        <div class="font-mono text-[11px]" style="color:var(--muted)">{station.weightLbs} lbs · {station.warrantyYears} years warranty</div>
+      </div>
+    </section>
+
+    <!-- Engineering Analysis + Real Appliance Runtime Table -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <section class="lg:col-span-7 panel-box p-4 sm:p-5 space-y-4">
+        <h2 class="text-lg font-medium" style="color:var(--ink)">Engineering Notes &amp; Field Verdict</h2>
+        <p class="text-sm leading-relaxed" style="color:var(--muted)">{station.engineeringSummary}</p>
+        <p class="text-sm leading-relaxed" style="color:var(--ink)">{station.fieldVerdict}</p>
+
+        <div class="pt-3 border-t" style="border-color:var(--border)">
+          <h3 class="font-mono text-xs font-semibold uppercase tracking-wider mb-2" style="color:var(--accent)">
+            Standout Hardware Specs
+          </h3>
+          <ul class="space-y-1.5 text-sm" style="color:var(--ink)">
+            {station.standoutSpecs.map((pt) => (
+              <li class="flex items-start gap-2">
+                <span class="font-mono text-xs mt-0.5" style="color:var(--accent)">[+]</span>
+                <span>{pt}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div class="pt-3 border-t" style="border-color:var(--border)">
+          <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--muted)">ELECTRICAL RUNTIME MODEL</div>
+          <pre class="mt-2 p-3 overflow-x-auto font-mono text-[11px] leading-relaxed" style="background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--ink)"><code>{formulaBlock}</code></pre>
+        </div>
+
+        <div class="pt-2">
+          <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--muted)">OUTLET CONFIGURATION</div>
+          <p class="mt-1 font-mono text-xs leading-relaxed" style="color:var(--ink)">{station.outletsSummary}</p>
+        </div>
+      </section>
+
+      <section class="lg:col-span-5 panel-box p-4 sm:p-5 space-y-3">
+        <h2 class="text-lg font-medium" style="color:var(--ink)">Single-Appliance Runtime Table</h2>
+        <p class="text-xs leading-relaxed" style="color:var(--muted)">
+          Calculated using {effPct}% conversion efficiency plus {idleTareW}W standby tare. Compare all 16 models in the{' '}
+          <a href="/#matrix" class="underline" style="color:var(--accent)">interactive spec matrix</a>.
+        </p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse font-mono text-xs tabular-nums">
+            <thead>
+              <tr class="border-b text-[10px] uppercase" style="border-color:var(--border);color:var(--muted)">
+                <th class="py-2 pr-2">Appliance</th>
+                <th class="py-2 px-2">Run / Surge</th>
+                <th class="py-2 pl-2 text-right">Est. Run</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color:var(--border)">
+              {applianceRuntimes.map(({ app, hrs, canRun }) => (
+                <tr>
+                  <td class="py-2 pr-2 font-sans text-xs font-medium" style="color:var(--ink)">{app.shortName}</td>
+                  <td class="py-2 px-2" style="color:var(--muted)">{app.runningW}W / {app.surgeW}W</td>
+                  <td class="py-2 pl-2 text-right font-semibold" style={`color:${canRun ? 'var(--accent)' : 'var(--danger)'}`}>
+                    {canRun ? `${hrs} hrs` : 'OVERLOAD'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Mandatory Who Should Skip / When to Walk Away Block -->
+    <section class="panel-box p-4 sm:p-5" style="border-color:var(--warn)">
+      <div class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--warn)">
+        WHO SHOULD SKIP / WHEN TO WALK AWAY
+      </div>
+      <h2 class="mt-1 text-lg font-medium" style="color:var(--ink)">
+        Do Not Buy the {station.fullName} If...
+      </h2>
+      <ul class="mt-3 space-y-2 text-sm leading-relaxed" style="color:var(--muted)">
+        {station.whoShouldSkip.map((item) => (
+          <li class="flex items-start gap-2">
+            <span class="font-mono text-xs mt-0.5 font-bold" style="color:var(--warn)">[!]</span>
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <!-- Technical FAQ -->
+    <section class="panel-box p-4 sm:p-5 space-y-3">
+      <h2 class="text-lg font-medium" style="color:var(--ink)">{station.fullName} Technical FAQ</h2>
+      <div class="divide-y" style="border-color:var(--border)">
+        {faqs.map((f) => (
+          <div class="py-3 first:pt-0 last:pb-0 space-y-1">
+            <h3 class="text-sm font-semibold" style="color:var(--ink)">{f.q}</h3>
+            <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--muted)">{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- Sibling Alternatives -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      {siblingStations.map((sib) => (
+        <a href={`/stations/${sib.slug}/`} class="panel-box p-4 hover:border-[var(--accent)] transition-colors">
+          <div class="font-mono text-[10px] uppercase" style="color:var(--muted)">SAME TIER ALTERNATIVE</div>
+          <div class="mt-1 text-sm font-semibold" style="color:var(--ink)">{sib.fullName}</div>
+          <div class="mt-1 font-mono text-xs tabular-nums" style="color:var(--accent)">
+            {sib.wh}Wh · {sib.contW}W cont / {sib.surgeW}W surge · {sib.weightLbs} lbs
+          </div>
+        </a>
+      ))}
+    </section>
+  </article>
+</BaseLayout>

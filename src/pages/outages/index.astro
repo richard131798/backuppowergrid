@@ -1,0 +1,93 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { OUTAGES } from '../../data/outages';
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Outages', item: `${SITE.url}/outages/` },
+  ],
+};
+---
+
+<BaseLayout
+  title="6 Outage Battery Sizing Guides | BackupPowerGrid"
+  description="Real-world watt-hour and surge sizing playbooks for CPAP overnight, 24-hour refrigerator, Starlink remote work, sump pump surge, RV AC, and 30A transfer switches."
+  jsonLd={breadcrumbLd}
+>
+  <section class="mx-auto max-w-6xl px-3 py-6 sm:px-6 sm:py-8 space-y-6">
+    <div class="pb-4 border-b" style="border-color:var(--border)">
+      <div class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--warn)">
+        BLACKOUT PLAYBOOKS · 6 SCENARIOS
+      </div>
+      <h1 class="mt-1 text-2xl sm:text-3xl font-medium" style="color:var(--ink)">
+        6 Real-World Outage Sizing Guides
+      </h1>
+      <p class="mt-2 max-w-2xl text-sm leading-relaxed" style="color:var(--muted)">
+        Exact watt-hour budgets, compressor locked-rotor surge math, 85% AC inverter derating, and wiring checklists for the six most common home, medical, and RV backup scenarios.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {OUTAGES.map((o) => (
+        <a
+          href={`/outages/${o.slug}/`}
+          class="panel-box p-5 flex flex-col justify-between gap-3 hover:border-[var(--accent)] transition-colors"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase">
+              <span style="color:var(--accent)">{o.badge}</span>
+              <span style="color:var(--warn)">{o.surgeW} surge</span>
+            </div>
+            <h2 class="mt-1.5 text-lg font-semibold" style="color:var(--ink)">{o.shortTitle}</h2>
+            <p class="mt-1.5 text-xs leading-relaxed" style="color:var(--muted)">{o.description}</p>
+          </div>
+          <div class="pt-3 border-t flex items-center justify-between font-mono text-xs" style="border-color:var(--border)">
+            <span style="color:var(--muted)">Min: {o.recommendedMinWh}</span>
+            <span style="color:var(--accent)">Read Playbook →</span>
+          </div>
+        </a>
+      ))}
+    </div>
+
+    <!-- Summary Load Table & Sizing Formula -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 panel-box overflow-x-auto">
+        <table class="w-full text-left border-collapse font-mono text-xs tabular-nums">
+          <thead>
+            <tr class="border-b text-[10px] uppercase" style="border-color:var(--border);background:var(--bg);color:var(--muted)">
+              <th class="py-2.5 px-3">Scenario</th>
+              <th class="py-2.5 px-3">Running W</th>
+              <th class="py-2.5 px-3">Surge W</th>
+              <th class="py-2.5 px-3">Min Storage</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color:var(--border)">
+            {OUTAGES.map((o) => (
+              <tr>
+                <td class="py-2 px-3 font-sans font-medium" style="color:var(--ink)">{o.shortTitle}</td>
+                <td class="py-2 px-3" style="color:var(--muted)">{o.runningW}</td>
+                <td class="py-2 px-3" style="color:var(--warn)">{o.surgeW}</td>
+                <td class="py-2 px-3" style="color:var(--accent)">{o.recommendedMinWh}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="lg:col-span-5 panel-box p-4 space-y-2.5">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-wider" style="color:var(--accent)">
+          3 Golden Outage Sizing Rules
+        </h2>
+        <ul class="space-y-1.5 text-xs leading-relaxed" style="color:var(--muted)">
+          <li>• Use DC adapters for CPAPs and laptops to jump from 85% AC to 92% DC efficiency.</li>
+          <li>• Size inverter surge 25% above inductive motor LRA (fridge, sump pump, RV AC).</li>
+          <li>• Add 400W–1000W of foldable solar panels whenever outages exceed 24 hours.</li>
+        </ul>
+        <pre class="p-2.5 font-mono text-[11px] overflow-x-auto" style="background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--ink)"><code>Required Wh = (Avg Watts * Target Hours) / 0.85</code></pre>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

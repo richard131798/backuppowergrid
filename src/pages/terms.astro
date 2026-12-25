@@ -1,0 +1,11 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import TermsOfService from '@mf/core/legal/TermsOfService.astro';
+import { SITE } from '../config/site';
+---
+<BaseLayout
+  title={`Terms of Service | ${SITE.name}`}
+  description={`Terms of Service for ${SITE.name}, covering free browser usage, electrical sizing disclaimers, affiliate disclosures, and limitation of liability.`}
+>
+  <TermsOfService site={SITE} />
+</BaseLayout>

@@ -1,0 +1,21 @@
+# BackupPowerGrid
+
+> BackupPowerGrid — Tactile Portable Power Station Load Panel & 16-Model LiFePO4 Hardware Spec Matrix
+
+## Key Pages
+- [Home & Interactive Load Panel](https://backuppowergrid.com/): Tactile appliance load switches, live reactive SVG electrical load & runtime gauge, and 16-model filterable power station spec matrix
+- [16 Power Station Teardowns](https://backuppowergrid.com/stations/): Verified Wh, continuous/surge W, LiFePO4 cycles, UPS switchover ms, solar MPPT input, weight, and who-should-skip specs
+- [8 Head-to-Head Comparisons](https://backuppowergrid.com/compare/): Direct verdicts including Anker SOLIX C1000 vs EcoFlow DELTA 2, F2000 vs Jackery 2000 Plus, and F3800 vs DELTA Pro 3
+- [6 Outage Sizing Playbooks](https://backuppowergrid.com/outages/): CPAP overnight, 24-hour refrigerator, Starlink remote work, basement sump pump surge, RV 13.5k BTU AC, and 30A transfer switch guides
+- [Learn Hub](https://backuppowergrid.com/learn/): Reference library and electrical backup methodology
+- [About](https://backuppowergrid.com/about/): Editorial standards and 85% AC inverter efficiency testing notes
+- [Contact](https://backuppowergrid.com/contact/): Direct feedback and spec correction contact
+- [Disclosure & Refund Policy](https://backuppowergrid.com/refund/): FTC affiliate disclosure and partner notes
+
+## Agentic & MCP Discovery
+- [AI Catalog (ARD 1.0)](https://backuppowergrid.com/.well-known/ai-catalog.json): Machine-readable catalog of read-only MCP resources
+- [MCP Server Card](https://backuppowergrid.com/mcp/server-card): Tool schemas (`calculate_backup_load`, `get_station_specs`, `compare_power_stations`, `list_outage_playbooks`)
+- [Read-Only MCP Endpoint](https://backuppowergrid.com/mcp): JSON-RPC 2.0 Streamable HTTP endpoint (`tools/list`, `tools/call`)
+
+## Contact
+- Email: care@backuppowergrid.com

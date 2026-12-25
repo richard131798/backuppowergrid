@@ -1,0 +1,108 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { OUTAGES } from '../../data/outages';
+import { COMPARISONS } from '../../data/comparisons';
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Learn', item: `${SITE.url}/learn/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={`Backup Power Reference Hub | ${SITE.name}`}
+  description="Browse all 6 outage sizing playbooks, 8 head-to-head power station verdicts, and 16 LiFePO4 hardware teardowns on BackupPowerGrid."
+  jsonLd={breadcrumbLd}
+>
+  <section class="mx-auto max-w-6xl px-3 py-6 sm:px-6 sm:py-8 space-y-8">
+    <div class="pb-4 border-b" style="border-color:var(--border)">
+      <div class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--accent)">
+        TECHNICAL LIBRARY · 30+ ENGINEERING GUIDES
+      </div>
+      <h1 class="mt-1 text-2xl sm:text-3xl font-medium" style="color:var(--ink)">
+        Backup Power Sizing Library &amp; Comparisons
+      </h1>
+      <p class="mt-2 max-w-2xl text-sm leading-relaxed" style="color:var(--muted)">
+        Real 85% AC inverter efficiency math, locked-rotor motor startup surge guides, and head-to-head LiFePO4 teardowns built for home blackout readiness.
+      </p>
+    </div>
+
+    <div class="space-y-3">
+      <h2 class="font-mono text-xs font-semibold uppercase tracking-wider" style="color:var(--warn)">
+        6 Outage Sizing Playbooks
+      </h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {OUTAGES.map((o) => (
+          <a href={`/outages/${o.slug}/`} class="panel-box p-4 hover:border-[var(--accent)] transition-colors space-y-1.5">
+            <div class="font-mono text-[10px] uppercase" style="color:var(--accent)">{o.badge} · {o.surgeW}</div>
+            <div class="text-sm font-semibold" style="color:var(--ink)">{o.title}</div>
+            <p class="text-xs leading-relaxed" style="color:var(--muted)">{o.description}</p>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <div class="space-y-3">
+      <h2 class="font-mono text-xs font-semibold uppercase tracking-wider" style="color:var(--accent)">
+        8 Head-to-Head Comparisons
+      </h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {COMPARISONS.map((c) => (
+          <a href={`/compare/${c.slug}/`} class="panel-box p-4 hover:border-[var(--accent)] transition-colors space-y-1.5">
+            <div class="text-sm font-semibold" style="color:var(--ink)">{c.shortTitle}</div>
+            <p class="text-xs leading-relaxed" style="color:var(--muted)">{c.winnerHeadline}</p>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <!-- Engineering Quick Reference Table + Formula -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 panel-box overflow-x-auto">
+        <table class="w-full text-left border-collapse font-mono text-xs tabular-nums">
+          <thead>
+            <tr class="border-b text-[10px] uppercase" style="border-color:var(--border);background:var(--bg);color:var(--muted)">
+              <th class="py-2.5 px-3">Electrical Metric</th>
+              <th class="py-2.5 px-3">Standard Value</th>
+              <th class="py-2.5 px-3">Why It Matters</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color:var(--border)">
+            <tr>
+              <td class="py-2 px-3" style="color:var(--ink)">AC Inverter Efficiency</td>
+              <td class="py-2 px-3" style="color:var(--accent)">85% (0.85)</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">15% lost as heat converting DC battery to 120V AC</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3" style="color:var(--ink)">LiFePO4 Cycle Life</td>
+              <td class="py-2 px-3" style="color:var(--accent)">3,000–6,000</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">8 to 16 years of daily cycling to 80% capacity</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3" style="color:var(--ink)">UPS Failover Speed</td>
+              <td class="py-2 px-3" style="color:var(--accent)">8–20 ms</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">Prevents Starlink &amp; desktop reboots on grid blink</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="lg:col-span-5 panel-box p-4 space-y-2.5">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-wider" style="color:var(--accent)">
+          Core Sizing Equations
+        </h2>
+        <ul class="space-y-1.5 text-xs leading-relaxed" style="color:var(--muted)">
+          <li>• Watts = Volts (120V or 240V) × Amps (A).</li>
+          <li>• Peak Surge = All Running Loads + Highest Single Motor Delta.</li>
+          <li>• Test all 6 presets directly in our <a href="/#matrix" class="underline" style="color:var(--accent)">interactive panel</a>.</li>
+        </ul>
+        <pre class="p-2.5 font-mono text-[11px] overflow-x-auto" style="background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--ink)"><code>Net AC Wh = Rated Wh * 0.85
+Est Hours = Net AC Wh / (Avg Appliance W + Idle Tare W)</code></pre>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

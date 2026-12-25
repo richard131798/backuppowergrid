@@ -1,0 +1,271 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { OUTAGES, type OutageGuide } from '../../data/outages';
+import { getStationBySlug } from '../../data/stations';
+
+export function getStaticPaths() {
+  return OUTAGES.map((guide) => ({
+    params: { slug: guide.slug },
+    props: { guide },
+  }));
+}
+
+interface Props {
+  guide: OutageGuide;
+}
+
+const { guide } = Astro.props;
+const recStations = guide.recommendedStationSlugs
+  .map((slug) => getStationBySlug(slug))
+  .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
+const faqs = [
+  {
+    q: `What minimum battery capacity is required for ${guide.shortTitle.toLowerCase()}?`,
+    a: `Plan for at least ${guide.recommendedMinWh} of LiFePO4 storage, factoring in 85% AC inverter conversion efficiency (92% on DC-only adapters) and ${guide.surgeW} peak startup surge headroom.`,
+  },
+  {
+    q: `Why does ${guide.shortTitle.toLowerCase()} require ${guide.surgeW} surge capacity?`,
+    a: `Continuous draw sits around ${guide.runningW}, but inductive compressors, motors, or initial power-supply inrush spike to ${guide.surgeW} for 150–400 milliseconds. Undersized inverters trip immediately on startup.`,
+  },
+  {
+    q: `Can solar panels extend runtime for ${guide.shortTitle.toLowerCase()} during multi-day blackouts?`,
+    a: `Yes. Pairing a recommended station with 400W to 1000W of portable solar panels replenishes 1.2 kWh to 3.2 kWh over 4 peak sun hours, turning an overnight battery into a multi-day outage rig.`,
+  },
+];
+
+const sizingFormula = [
+  `# ${guide.shortTitle} Sizing Formula`,
+  `Running Load     = ${guide.runningW}`,
+  `Peak Surge Load  = ${guide.surgeW}`,
+  `Recommended Min  = ${guide.recommendedMinWh}`,
+  `AC Efficiency    = 85% (Usable Wh = Rated Wh * 0.85)`,
+  `Solar Recharge   = 400W panel * 4 peak sun hrs * 0.80 = ~1,280 Wh / day`,
+].join('\n');
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Outages', item: `${SITE.url}/outages/` },
+    { '@type': 'ListItem', position: 3, name: guide.shortTitle, item: `${SITE.url}/outages/${guide.slug}/` },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+---
+
+<BaseLayout
+  title={guide.title}
+  description={guide.description}
+  jsonLd={[breadcrumbLd, faqLd]}
+  nextSteps={[
+    {
+      href: `/${guide.presetLoadQuery}`,
+      label: 'Interactive Load Panel',
+      title: `Simulate ${guide.shortTitle} Live`,
+      desc: 'Pre-load this exact appliance profile in the calculator and rank all 16 stations.',
+    },
+    ...(recStations[0]
+      ? [
+          {
+            href: `/stations/${recStations[0].slug}/`,
+            label: 'Top Station',
+            title: `${recStations[0].fullName} Teardown`,
+            desc: `${recStations[0].wh}Wh · ${recStations[0].contW}W cont / ${recStations[0].surgeW}W surge.`,
+          },
+        ]
+      : []),
+    {
+      href: '/#matrix',
+      label: '16-Model Matrix',
+      title: 'Filter All 16 Power Stations',
+      desc: 'Compare runtime hours, LiFePO4 cycles, UPS speed, and weight side by side.',
+    },
+  ]}
+>
+  <article class="mx-auto max-w-6xl px-3 py-6 sm:px-6 sm:py-8 space-y-6">
+    <nav aria-label="Breadcrumb" class="font-mono text-[11px] flex flex-wrap items-center gap-1.5" style="color:var(--muted)">
+      <a href="/" class="hover:underline">Home</a>
+      <span>/</span>
+      <a href="/outages/" class="hover:underline">Outages</a>
+      <span>/</span>
+      <span style="color:var(--ink)">{guide.shortTitle}</span>
+    </nav>
+
+    <!-- Answer-First Quick Summary Hero -->
+    <header class="panel-box p-4 sm:p-6 space-y-4" style="border-color:var(--accent)">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--accent)">
+          {guide.badge} · ANSWER-FIRST SIZING
+        </span>
+        <span class="font-mono text-[11px] tabular-nums" style="color:var(--warn)">
+          Run: {guide.runningW} · Surge: {guide.surgeW}
+        </span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-medium leading-tight" style="color:var(--ink)">
+        {guide.title}
+      </h1>
+      <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink)">
+        {guide.quickAnswer}
+      </p>
+
+      <div class="flex flex-wrap items-center gap-2.5 pt-1">
+        <a
+          href={`/api/go?p=${guide.primaryAffiliateSlug}&pos=outage_${guide.slug}`}
+          target="_blank"
+          rel="sponsored nofollow noopener"
+          class="ui-btn-primary px-4 py-2 text-xs sm:text-sm"
+        >
+          {guide.primaryCtaLabel}
+        </a>
+        <a
+          href={`/${guide.presetLoadQuery}`}
+          class="ui-btn-secondary px-3.5 py-2 font-mono text-xs"
+        >
+          Open Preset in Load Panel →
+        </a>
+        {guide.slug === 'whole-home-transfer-switch-30a' && (
+          <a
+            href="/api/go?p=fiverr-electrician&pos=outage_30a_diagram"
+            target="_blank"
+            rel="sponsored nofollow noopener"
+            class="ui-btn-secondary px-3.5 py-2 font-mono text-xs"
+          >
+            Order Panel Load Diagram →
+          </a>
+        )}
+      </div>
+      <p class="font-mono text-[10px]" style="color:var(--muted)">
+        FTC Disclosure: Partner links carry rel=&quot;sponsored&quot; and may earn a commission at no extra cost to you.
+      </p>
+    </header>
+
+    <!-- Runtime Benchmark Table -->
+    <section class="panel-box overflow-x-auto">
+      <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color:var(--border);background:var(--bg)">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-wider" style="color:var(--ink)">
+          Estimated Runtime by Station Class (85% AC / 92% DC Efficiency)
+        </h2>
+        <span class="font-mono text-[11px]" style="color:var(--accent)">Min: {guide.recommendedMinWh}</span>
+      </div>
+      <table class="w-full text-left border-collapse min-w-[540px] font-mono text-xs tabular-nums">
+        <thead>
+          <tr class="border-b text-[10px] uppercase" style="border-color:var(--border);color:var(--muted)">
+            <th class="py-2.5 px-4">Station</th>
+            <th class="py-2.5 px-4">Capacity</th>
+            <th class="py-2.5 px-4">Est. Runtime</th>
+            <th class="py-2.5 px-4">Field Verdict</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y" style="border-color:var(--border)">
+          {guide.runtimeRows.map((row) => (
+            <tr>
+              <td class="py-2.5 px-4 font-sans font-semibold" style="color:var(--ink)">{row.station}</td>
+              <td class="py-2.5 px-4" style="color:var(--muted)">{row.wh}</td>
+              <td class="py-2.5 px-4 font-semibold" style="color:var(--accent)">{row.estRuntime}</td>
+              <td class="py-2.5 px-4 font-sans" style="color:var(--muted)">{row.verdict}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Electrical Physics & Field Checklist -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <section class="panel-box p-4 sm:p-5 space-y-3">
+        <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--accent)">LOAD PHYSICS</div>
+        <h2 class="text-lg font-medium" style="color:var(--ink)">Why Standard Wattage Calculators Miss This</h2>
+        <ul class="space-y-2.5 text-sm leading-relaxed" style="color:var(--muted)">
+          {guide.physicsBreakdown.map((item) => (
+            <li class="flex items-start gap-2">
+              <span class="font-mono text-xs mt-0.5" style="color:var(--accent)">[+]</span>
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+        <pre class="mt-2 p-3 overflow-x-auto font-mono text-[11px] leading-relaxed" style="background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--ink)"><code>{sizingFormula}</code></pre>
+      </section>
+
+      <section class="panel-box p-4 sm:p-5 space-y-3">
+        <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--warn)">PRE-OUTAGE CHECKLIST</div>
+        <h2 class="text-lg font-medium" style="color:var(--ink)">Step-by-Step Setup Protocol</h2>
+        <ol class="space-y-2.5 text-sm leading-relaxed" style="color:var(--ink)">
+          {guide.sizingChecklist.map((step, i) => (
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono text-xs font-bold mt-0.5" style="color:var(--accent)">0{i + 1}</span>
+              <span style="color:var(--muted)">{step}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+
+    <!-- Recommended Station Teardown Cards -->
+    <section class="space-y-3">
+      <h2 class="text-lg font-medium" style="color:var(--ink)">Top Matched Stations for {guide.shortTitle}</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {recStations.map((st) => (
+          <div class="panel-box p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="font-mono text-[10px] uppercase" style="color:var(--accent)">{st.brand} · {st.voltageMode}</div>
+              <a href={`/stations/${st.slug}/`} class="mt-1 block text-base font-semibold hover:underline" style="color:var(--ink)">
+                {st.fullName}
+              </a>
+              <p class="mt-1 font-mono text-xs tabular-nums" style="color:var(--muted)">
+                {st.wh}Wh · {st.contW}W cont / {st.surgeW}W surge · {st.weightLbs} lbs
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <a
+                href={`/api/go?p=${st.affiliateSlug}&pos=outage_card_${st.slug}`}
+                target="_blank"
+                rel="sponsored nofollow noopener"
+                class="ui-btn-primary px-3 py-1.5 text-xs flex-1 text-center"
+              >
+                Check Price →
+              </a>
+              <a href={`/stations/${st.slug}/`} class="ui-btn-secondary px-3 py-1.5 font-mono text-xs">
+                Specs
+              </a>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- Who Should Skip -->
+    <section class="panel-box p-4 sm:p-5" style="border-color:var(--warn)">
+      <div class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--warn)">
+        WHO SHOULD SKIP / SAFETY BOUNDARY
+      </div>
+      <p class="mt-1.5 text-sm leading-relaxed" style="color:var(--ink)">
+        {guide.whoShouldSkip}{' '}
+        Explore all 16 tested units in the <a href="/#matrix" class="underline" style="color:var(--accent)">BackupPowerGrid load matrix</a>.
+      </p>
+    </section>
+
+    <!-- Technical FAQ -->
+    <section class="panel-box p-4 sm:p-5 space-y-3">
+      <h2 class="text-lg font-medium" style="color:var(--ink)">{guide.shortTitle} FAQ</h2>
+      <div class="divide-y" style="border-color:var(--border)">
+        {faqs.map((f) => (
+          <div class="py-3 first:pt-0 last:pb-0 space-y-1">
+            <h3 class="text-sm font-semibold" style="color:var(--ink)">{f.q}</h3>
+            <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--muted)">{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  </article>
+</BaseLayout>

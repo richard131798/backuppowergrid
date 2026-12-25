@@ -1,0 +1,96 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Contact', item: `${SITE.url}/contact/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={`Contact | ${SITE.name}`}
+  description="Contact BackupPowerGrid for power station spec corrections, custom appliance load requests, or editorial inquiries."
+  jsonLd={breadcrumbLd}
+>
+  <section class="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-6 text-sm leading-relaxed" style="color:var(--muted)">
+    <div class="pb-4 border-b" style="border-color:var(--border)">
+      <div class="font-mono text-[10px] uppercase tracking-widest" style="color:var(--accent)">DIRECT EDITORIAL &amp; SPEC DESK</div>
+      <h1 class="mt-1 text-2xl sm:text-3xl font-medium" style="color:var(--ink)">Contact {SITE.name}</h1>
+      <p class="mt-2">
+        Spotted a firmware update, revised solar MPPT open-circuit voltage limit, or new LiFePO4 model missing from our 16-station hardware matrix? Email our engineering desk directly with your datasheet reference and we will verify and publish the correction.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="panel-box p-5 space-y-3">
+        <h2 class="font-mono text-xs font-semibold uppercase" style="color:var(--ink)">Editorial &amp; Spec Desk</h2>
+        <div class="font-mono text-base font-semibold" style="color:var(--accent)">
+          <a href={`mailto:${SITE.email}`} class="hover:underline">{SITE.email}</a>
+        </div>
+        <p class="text-xs leading-relaxed" style="color:var(--muted)">
+          Typical response window is 24 to 48 hours (1 to 2 business days). We audit every manufacturer spec PDF, firmware changelog, and Kill A Watt bench log submitted by readers before updating our 85% AC runtime model.
+        </p>
+      </div>
+
+      <div class="panel-box p-5 space-y-2.5">
+        <h2 class="font-mono text-xs font-semibold uppercase" style="color:var(--accent)">What to Include in Your Message</h2>
+        <ul class="space-y-1.5 text-xs leading-relaxed" style="color:var(--muted)">
+          <li>• Exact station model and hardware revision (e.g., Anker SOLIX C1000, F3800, EcoFlow DELTA Pro 3, Bluetti Apex 300).</li>
+          <li>• Specific electrical parameter to update (rated Wh, continuous W, surge W, UPS ms, solar MPPT VOC, or curb weight in lbs).</li>
+          <li>• Link to the official product manual, UL datasheet, or measured watt-hour discharge test.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="panel-box p-5 space-y-3">
+      <h2 class="text-base font-medium" style="color:var(--ink)">Verification Standards &amp; Response Windows</h2>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)">
+        Every portable power station listed in our <a href="/stations/" class="underline" style="color:var(--accent)">16-model teardown database</a> and <a href="/compare/" class="underline" style="color:var(--accent)">8 head-to-head comparisons</a> is checked against manufacturer datasheets and modeled with 85% AC inverter efficiency (92% on DC-only stations) plus 14W to 35W inverter standby tare. For outage-specific wiring questions, review our <a href="/outages/" class="underline" style="color:var(--accent)">6 outage sizing playbooks</a> and <a href="/about/" class="underline" style="color:var(--accent)">methodology notes</a>.
+      </p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse font-mono text-xs tabular-nums">
+          <thead>
+            <tr class="border-b text-[10px] uppercase" style="border-color:var(--border);background:var(--bg);color:var(--muted)">
+              <th class="py-2.5 px-3">Inquiry Type</th>
+              <th class="py-2.5 px-3">SLA</th>
+              <th class="py-2.5 px-3">Required Detail</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color:var(--border)">
+            <tr>
+              <td class="py-2 px-3 font-sans" style="color:var(--ink)">Datasheet Spec Correction</td>
+              <td class="py-2 px-3" style="color:var(--accent)">24–48 hrs</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">Model SKU + official spec PDF or voltage readout</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-sans" style="color:var(--ink)">New Appliance Preset</td>
+              <td class="py-2 px-3" style="color:var(--accent)">3–5 days</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">Running W, locked-rotor surge W, and duty cycle %</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-sans" style="color:var(--ink)">Embed / MCP Integration</td>
+              <td class="py-2 px-3" style="color:var(--accent)">24–48 hrs</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">Target domain or JSON-RPC endpoint question</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <pre class="p-3 font-mono text-[11px] overflow-x-auto" style="background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--ink)"><code># Read-Only MCP Discovery Endpoints
+Server Card: https://backuppowergrid.com/mcp/server-card
+AI Catalog:  https://backuppowergrid.com/.well-known/ai-catalog.json
+Load Panel:  https://backuppowergrid.com/?loads=cpap,fridge,starlink&amp;hours=8</code></pre>
+
+    <div class="flex flex-wrap gap-3 pt-1">
+      <a href="/#matrix" class="ui-btn-primary px-4 py-2 text-xs">Return to Load Panel →</a>
+      <a href="/stations/" class="ui-btn-secondary px-4 py-2 font-mono text-xs">Browse 16 Stations</a>
+      <a href="/refund/" class="ui-btn-secondary px-4 py-2 font-mono text-xs">Affiliate Disclosure</a>
+    </div>
+  </section>
+</BaseLayout>

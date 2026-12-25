@@ -1,0 +1,109 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { STATIONS } from '../../data/stations';
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Stations', item: `${SITE.url}/stations/` },
+  ],
+};
+---
+
+<BaseLayout
+  title="16 Portable Power Station Teardowns | BackupPowerGrid"
+  description="Lab-verified specs for 16 LiFePO4 portable power stations from Anker SOLIX, EcoFlow, Jackery, Bluetti, and Pecron: Wh, surge W, UPS ms, solar input, and weight."
+  jsonLd={breadcrumbLd}
+>
+  <section class="mx-auto max-w-6xl px-3 py-6 sm:px-6 sm:py-8 space-y-6">
+    <div class="pb-4 border-b" style="border-color:var(--border)">
+      <div class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--accent)">
+        HARDWARE SPEC DATABASE · 16 VERIFIED MODELS
+      </div>
+      <h1 class="mt-1 text-2xl sm:text-3xl font-medium" style="color:var(--ink)">
+        16 Portable Power Station Teardowns
+      </h1>
+      <p class="mt-2 max-w-2xl text-sm leading-relaxed" style="color:var(--muted)">
+        Every unit below is benchmarked with 85% AC inverter conversion efficiency (92% on DC-only), locked-rotor surge limits, UPS transfer speed, solar MPPT voltage windows, and honest who-should-skip disqualifiers.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {STATIONS.map((s) => (
+        <a
+          href={`/stations/${s.slug}/`}
+          class="panel-box p-4 flex flex-col justify-between gap-3 hover:border-[var(--accent)] transition-colors"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase">
+              <span style="color:var(--accent)">{s.brand}</span>
+              <span style="color:var(--muted)">{s.voltageMode}</span>
+            </div>
+            <h2 class="mt-1 text-base font-semibold" style="color:var(--ink)">{s.fullName}</h2>
+            <p class="mt-1 text-xs leading-relaxed" style="color:var(--muted)">{s.bestFor}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 pt-2 border-t font-mono text-[11px] tabular-nums" style="border-color:var(--border)">
+            <div><span style="color:var(--muted)">Cap:</span> <strong style="color:var(--ink)">{s.wh}Wh</strong></div>
+            <div><span style="color:var(--muted)">Cont:</span> <strong style="color:var(--ink)">{s.contW}W</strong></div>
+            <div><span style="color:var(--muted)">Surge:</span> <strong style="color:var(--warn)">{s.surgeW}W</strong></div>
+            <div><span style="color:var(--muted)">Wt:</span> <strong style="color:var(--ink)">{s.weightLbs}lb</strong></div>
+          </div>
+        </a>
+      ))}
+    </div>
+
+    <!-- Compact Tier Reference Table + Engineering Rules -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2">
+      <div class="lg:col-span-7 panel-box overflow-x-auto">
+        <table class="w-full text-left border-collapse font-mono text-xs tabular-nums">
+          <thead>
+            <tr class="border-b text-[10px] uppercase" style="border-color:var(--border);background:var(--bg);color:var(--muted)">
+              <th class="py-2.5 px-3">Capacity Tier</th>
+              <th class="py-2.5 px-3">Usable AC (85%)</th>
+              <th class="py-2.5 px-3">Typical Loads</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color:var(--border)">
+            <tr>
+              <td class="py-2 px-3 font-semibold" style="color:var(--ink)">288–768 Wh</td>
+              <td class="py-2 px-3" style="color:var(--accent)">265–653 Wh</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">CPAP overnight, Starlink, laptops</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-semibold" style="color:var(--ink)">1024–1536 Wh</td>
+              <td class="py-2 px-3" style="color:var(--accent)">870–1305 Wh</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">8–15h fridge, microwave, 8–20ms UPS</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-semibold" style="color:var(--ink)">2042–3024 Wh</td>
+              <td class="py-2 px-3" style="color:var(--accent)">1735–2570 Wh</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">24h fridge, sump pump, 30A TT-30 RV</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-semibold" style="color:var(--ink)">2764–4096 Wh (240V)</td>
+              <td class="py-2 px-3" style="color:var(--accent)">2350–3480 Wh</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">30A transfer switch, 240V well pump</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="lg:col-span-5 panel-box p-4 space-y-2.5">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-wider" style="color:var(--accent)">
+          How We Benchmark Every Station
+        </h2>
+        <ul class="space-y-1.5 text-xs leading-relaxed" style="color:var(--muted)">
+          <li>• Real AC capacity = Rated Wh × 85% minus 14W–35W standby tare.</li>
+          <li>• Surge tests verify locked-rotor motor spikes up to 9000W.</li>
+          <li>• Solar charge hours assume 80% real-world panel yield across peak sun.</li>
+        </ul>
+        <pre class="p-2.5 font-mono text-[11px] overflow-x-auto" style="background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--ink)"><code>Runtime (h) = (Rated Wh * 0.85) / (Avg Load W + Idle Tare W)</code></pre>
+        <a href="/#matrix" class="inline-block font-mono text-xs font-semibold underline" style="color:var(--accent)">
+          Open Interactive Load Panel →
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

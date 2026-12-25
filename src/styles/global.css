@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@source "../../node_modules/@mf/core/src/admin";
+@source "../../node_modules/@mf/core/src/legal";
+
+@layer base {
+  :root,
+  [data-theme="dark"] {
+    --bg: #121212;
+    --surface: #1C1C1C;
+    --surface-alt: #242424;
+    --ink: #F3F4F6;
+    --muted: #9CA3AF;
+    --accent: #3ECF8E;
+    --accent-deep: #24B47E;
+    --accent-ink: #121212;
+    --warn: #F59E0B;
+    --danger: #EF4444;
+    --border: #2A2A2A;
+    --border-strong: #3E3E3E;
+    --radius: 4px;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Backwards-compatible aliases */
+    --bg-ivory: var(--bg);
+    --bg-paper: var(--surface);
+    --ink-primary: var(--ink);
+    --ink-muted: var(--muted);
+    --accent-sage: var(--accent);
+    --accent-gold: var(--warn);
+    --border-warm: var(--border);
+  }
+
+  [data-theme="light"] {
+    --bg: #FFFFFF;
+    --surface: #FAFAFA;
+    --surface-alt: #F3F4F6;
+    --ink: #171717;
+    --muted: #666666;
+    --accent: #3ECF8E;
+    --accent-deep: #24B47E;
+    --accent-ink: #171717;
+    --warn: #D97706;
+    --danger: #DC2626;
+    --border: #DFDFDF;
+    --border-strong: #C7C7C7;
+  }
+
+  html {
+    background-color: var(--bg);
+    color: var(--ink);
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color-scheme: dark;
+  }
+
+  html[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+  }
+}
+
+.panel-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.panel-inset {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.ui-card, .paper-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.ui-card:hover, .paper-card:hover {
+  border-color: var(--border-strong);
+}
+
+.ui-btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  font-weight: 600;
+  transition: background-color 140ms ease, transform 140ms var(--ease-spring);
+}
+
+.ui-btn-primary:hover {
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
+}
+
+.ui-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.ui-btn-secondary {
+  background: var(--surface-alt);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-weight: 500;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ui-btn-secondary:hover {
+  border-color: var(--accent);
+}
+
+.switch-btn {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.switch-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.switch-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border-color: var(--accent);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+@media print {
+  header, footer, nav, .no-print, button, select, input[type="search"] {
+    display: none !important;
+  }
+  html, body {
+    background: #FFFFFF !important;
+    color: #171717 !important;
+  }
+}

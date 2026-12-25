@@ -1,0 +1,98 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { COMPARISONS } from '../../data/comparisons';
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Compare', item: `${SITE.url}/compare/` },
+  ],
+};
+---
+
+<BaseLayout
+  title="8 Power Station Comparisons | BackupPowerGrid"
+  description="Winner-first head-to-head electrical comparisons across Anker SOLIX, EcoFlow, Jackery, and Bluetti 1 kWh, 2 kWh, and 240V power stations."
+  jsonLd={breadcrumbLd}
+>
+  <section class="mx-auto max-w-6xl px-3 py-6 sm:px-6 sm:py-8 space-y-6">
+    <div class="pb-4 border-b" style="border-color:var(--border)">
+      <div class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--accent)">
+        HEAD-TO-HEAD VERDICTS · 8 MATCHUPS
+      </div>
+      <h1 class="mt-1 text-2xl sm:text-3xl font-medium" style="color:var(--ink)">
+        8 Portable Power Station Comparisons
+      </h1>
+      <p class="mt-2 max-w-2xl text-sm leading-relaxed" style="color:var(--muted)">
+        Direct datasheet and field-test matchups without marketing fluff. Every comparison names a clear winner by electrical use case, quantifies 85% AC usable Wh, and flags when you should skip both units.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {COMPARISONS.map((c) => (
+        <a
+          href={`/compare/${c.slug}/`}
+          class="panel-box p-5 flex flex-col justify-between gap-3 hover:border-[var(--accent)] transition-colors"
+        >
+          <div>
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--accent)">
+              VERDICT READY
+            </div>
+            <h2 class="mt-1 text-lg font-semibold" style="color:var(--ink)">{c.shortTitle}</h2>
+            <p class="mt-1.5 text-sm font-medium leading-snug" style="color:var(--ink)">{c.winnerHeadline}</p>
+            <p class="mt-1.5 text-xs leading-relaxed" style="color:var(--muted)">{c.verdictSummary}</p>
+          </div>
+          <span class="font-mono text-xs font-semibold" style="color:var(--accent)">
+            View Full Spec Table →
+          </span>
+        </a>
+      ))}
+    </div>
+
+    <!-- Quick Decision Matrix -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 panel-box overflow-x-auto">
+        <table class="w-full text-left border-collapse font-mono text-xs tabular-nums">
+          <thead>
+            <tr class="border-b text-[10px] uppercase" style="border-color:var(--border);background:var(--bg);color:var(--muted)">
+              <th class="py-2.5 px-3">Class</th>
+              <th class="py-2.5 px-3">Key Differentiator</th>
+              <th class="py-2.5 px-3">Top Pick</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color:var(--border)">
+            <tr>
+              <td class="py-2 px-3" style="color:var(--ink)">1 kWh All-Around</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">600W solar, 58m AC charge, 20ms UPS</td>
+              <td class="py-2 px-3" style="color:var(--accent)">Anker SOLIX C1000</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3" style="color:var(--ink)">2 kWh High Surge</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">3000W cont / 6000W surge, 1400W solar</td>
+              <td class="py-2 px-3" style="color:var(--accent)">Jackery 2000 Plus</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3" style="color:var(--ink)">240V Transfer Switch</td>
+              <td class="py-2 px-3 font-sans" style="color:var(--muted)">6000W cont / 9000W surge, NEMA 14-50</td>
+              <td class="py-2 px-3" style="color:var(--accent)">Anker SOLIX F3800</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="lg:col-span-5 panel-box p-4 space-y-2.5">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-wider" style="color:var(--accent)">
+          Comparison Scoring Rules
+        </h2>
+        <ul class="space-y-1.5 text-xs leading-relaxed" style="color:var(--muted)">
+          <li>• Inverter continuous/surge watts must exceed locked-rotor motor draw by 15%.</li>
+          <li>• Solar MPPT voltage ceiling (60V vs 145V/150V) determines rigid panel compatibility.</li>
+          <li>• UPS speed (&lt;= 10ms vs 20ms vs 30ms) governs desktop and Starlink failover stability.</li>
+        </ul>
+        <pre class="p-2.5 font-mono text-[11px] overflow-x-auto" style="background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--ink)"><code>Solar Charge Hours = Rated Wh / (Solar Input W * 0.80)</code></pre>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

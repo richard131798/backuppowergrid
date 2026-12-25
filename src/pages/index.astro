@@ -1,0 +1,1001 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import { buildHomeJsonLd } from '../lib/home-schema';
+import {
+  APPLIANCES,
+  STATIONS,
+  calculateLoadMetrics,
+  rankStationsForLoad,
+} from '../data/stations';
+import { COMPARISONS } from '../data/comparisons';
+import { OUTAGES } from '../data/outages';
+
+const defaultLoadIds = APPLIANCES.filter((a) => a.defaultOn).map((a) => a.id);
+const defaultHours = 8;
+const initialMetrics = calculateLoadMetrics(defaultLoadIds, defaultHours);
+const initialRanked = rankStationsForLoad(defaultLoadIds, defaultHours);
+const topMatch = initialRanked[0];
+
+const homeLd = buildHomeJsonLd();
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [
+    {
+      '@type': 'Question',
+      name: 'How is portable power station runtime calculated in real outages?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Real AC runtime equals Battery Wh multiplied by 0.85 inverter efficiency, divided by average appliance watts plus inverter standby tare (14W to 35W depending on inverter size).',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'What size power station runs a refrigerator for 24 hours?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'A standard full-size refrigerator draws about 180W while running and averages 81W across a 45% duty cycle with an 800W startup surge. A 2048Wh LiFePO4 station runs it for 17 to 21 hours, or a 1056Wh unit paired with a 400W solar panel covers 24+ hours.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'Which portable power stations output 240V split-phase for a 30A transfer switch?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'The Anker SOLIX F3800 (6000W), EcoFlow DELTA Pro 3 (4000W), and Bluetti Apex 300 (3840W) all output native 120V/240V split-phase power from a single chassis.',
+      },
+    },
+  ],
+};
+
+const clientPayload = {
+  appliances: APPLIANCES,
+  stations: STATIONS.map((s) => ({
+    slug: s.slug,
+    brand: s.brand,
+    model: s.model,
+    fullName: s.fullName,
+    shortLabel: s.shortLabel,
+    wh: s.wh,
+    maxExpandableWh: s.maxExpandableWh,
+    contW: s.contW,
+    surgeW: s.surgeW,
+    chemistry: s.chemistry,
+    cycles: s.cycles,
+    upsMs: s.upsMs,
+    solarInputW: s.solarInputW,
+    weightLbs: s.weightLbs,
+    voltageMode: s.voltageMode,
+    affiliateSlug: s.affiliateSlug,
+    ctaLabel: s.ctaLabel,
+    bestFor: s.bestFor,
+  })),
+};
+---
+
+<BaseLayout
+  title="BackupPowerGrid — Portable Power Station Load Matrix"
+  description="Toggle outage appliances to calculate real continuous watts, surge draw, and LiFePO4 runtime across 16 Anker SOLIX, EcoFlow, Jackery, Bluetti, and Pecron stations."
+  jsonLd={[homeLd, faqLd]}
+  hideNextSteps={true}
+>
+  <!-- TOP HARDWARE CONSOLE: Unified max-w-6xl rail -->
+  <section data-track-sec="load_panel" class="mx-auto max-w-6xl px-3 pt-3 pb-6 sm:px-6 sm:pt-5">
+    <!-- Compact Masthead Strip -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color:var(--border)">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="inline-block h-2 w-2" style="background:var(--accent);border-radius:2px"></span>
+          <span class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--accent)">
+            LIFEPO4 LOAD &amp; SPEC MATRIX · 16 MODELS
+          </span>
+        </div>
+        <h1 class="mt-0.5 text-lg sm:text-2xl font-medium tracking-tight leading-tight" style="color:var(--ink)">
+          Portable Power Station Load Panel
+        </h1>
+      </div>
+      <div class="flex items-center gap-2 embed-hide">
+        <button
+          type="button"
+          id="btn-share-verdict"
+          class="ui-btn-secondary px-2.5 py-1.5 font-mono text-[11px] cursor-pointer"
+        >
+          Share Verdict
+        </button>
+        <button
+          type="button"
+          id="btn-copy-embed"
+          class="ui-btn-secondary px-2.5 py-1.5 font-mono text-[11px] cursor-pointer"
+        >
+          &lt;&gt; Embed
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Console Grid: Mobile puts Switches + Top Match CTA strictly above y=844px -->
+    <div class="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-12">
+      <!-- LEFT 7 COLS: Tactile Segmented Appliance Load Switches -->
+      <div class="lg:col-span-7 panel-box p-3 sm:p-4 flex flex-col justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span class="font-mono text-[11px] font-semibold uppercase tracking-wider" style="color:var(--muted)">
+              01 / APPLIANCE LOAD SWITCHES
+            </span>
+            <div class="flex items-center gap-1" role="group" aria-label="Target outage runtime hours">
+              <span class="font-mono text-[10px] uppercase mr-1" style="color:var(--muted)">TARGET:</span>
+              {[4, 8, 12, 24, 48].map((h) => (
+                <button
+                  type="button"
+                  data-hours-btn={h}
+                  aria-pressed={h === defaultHours ? 'true' : 'false'}
+                  class="hours-btn px-2 py-1 font-mono text-[11px] font-semibold cursor-pointer"
+                  style={
+                    h === defaultHours
+                      ? 'background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);border-radius:3px'
+                      : 'background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:3px'
+                  }
+                >
+                  {h}h
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="appliance-bank">
+            {APPLIANCES.map((app) => (
+              <button
+                type="button"
+                data-appliance-id={app.id}
+                aria-pressed={app.defaultOn ? 'true' : 'false'}
+                class="switch-btn p-2.5 text-left cursor-pointer flex flex-col justify-between gap-1.5"
+              >
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs sm:text-[13px] font-semibold leading-tight" style="color:var(--ink)">
+                    {app.shortName}
+                  </span>
+                  <span
+                    data-led
+                    class="inline-block h-2 w-2 shrink-0"
+                    style={`border-radius:2px;background:${app.defaultOn ? 'var(--accent)' : 'var(--border-strong)'}`}
+                  ></span>
+                </div>
+                <div class="font-mono text-[10px] tabular-nums leading-tight" style="color:var(--muted)">
+                  {app.runningW}W run · {app.surgeW}W surge
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <!-- Live Electrical Readout Strip -->
+        <div class="grid grid-cols-4 gap-2 pt-2.5 border-t" style="border-color:var(--border)">
+          <div class="panel-inset px-2.5 py-2">
+            <div class="font-mono text-[9px] uppercase tracking-wider" style="color:var(--muted)">CONT LOAD</div>
+            <div id="readout-cont" class="font-mono text-sm sm:text-base font-semibold tabular-nums" style="color:var(--ink)">
+              {initialMetrics.continuousW}W
+            </div>
+          </div>
+          <div class="panel-inset px-2.5 py-2">
+            <div class="font-mono text-[9px] uppercase tracking-wider" style="color:var(--muted)">PEAK SURGE</div>
+            <div id="readout-surge" class="font-mono text-sm sm:text-base font-semibold tabular-nums" style="color:var(--warn)">
+              {initialMetrics.peakSurgeW}W
+            </div>
+          </div>
+          <div class="panel-inset px-2.5 py-2">
+            <div class="font-mono text-[9px] uppercase tracking-wider" style="color:var(--muted)">AVG DRAW</div>
+            <div id="readout-avg" class="font-mono text-sm sm:text-base font-semibold tabular-nums" style="color:var(--ink)">
+              {initialMetrics.averageW}W
+            </div>
+          </div>
+          <div class="panel-inset px-2.5 py-2">
+            <div class="font-mono text-[9px] uppercase tracking-wider" style="color:var(--muted)">NEEDED WH</div>
+            <div id="readout-wh" class="font-mono text-sm sm:text-base font-semibold tabular-nums" style="color:var(--accent)">
+              {initialMetrics.requiredWh}Wh
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLS: Top Match CTA (First on Mobile!) + Live Reactive SVG Gauge -->
+      <div class="lg:col-span-5 flex flex-col gap-3">
+        <!-- TOP MATCHED POWER STATION STRIP (Guaranteed y <= 520px on 390x844 mobile) -->
+        <div
+          id="top-match-box"
+          class="panel-box p-3 sm:p-4 flex flex-col justify-between gap-2.5"
+          style="border-color:var(--accent)"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-mono text-[10px] font-semibold uppercase tracking-wider" style="color:var(--accent)">
+                02 / TOP MATCHED POWER STATION
+              </div>
+              <h2 id="match-headline" class="mt-0.5 text-base sm:text-lg font-medium leading-snug" style="color:var(--ink)">
+                {topMatch.station.fullName} — {topMatch.runtimeHours} hrs Est. Runtime
+              </h2>
+            </div>
+            <span
+              id="match-status-badge"
+              class="font-mono text-[10px] font-bold px-2 py-0.5 shrink-0"
+              style="background:color-mix(in srgb, var(--accent) 16%, transparent);color:var(--accent);border:1px solid var(--accent);border-radius:3px"
+            >
+              {topMatch.status}
+            </span>
+          </div>
+
+          <p id="match-summary" class="font-mono text-[11px] leading-relaxed tabular-nums" style="color:var(--muted)">
+            {topMatch.station.wh}Wh {topMatch.station.chemistry} · {topMatch.station.contW}W cont / {topMatch.station.surgeW}W surge · +{topMatch.surgeMarginW}W surge headroom
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2 pt-0.5">
+            <a
+              id="hero-affiliate-cta"
+              href="/api/go?p=anker-solix&pos=hero_match"
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ui-btn-primary inline-flex items-center justify-center px-3.5 py-2 text-xs sm:text-[13px] flex-1 sm:flex-none whitespace-nowrap"
+            >
+              Check Anker SOLIX →
+            </a>
+            <a
+              id="hero-teardown-link"
+              href={`/stations/${topMatch.station.slug}/`}
+              class="ui-btn-secondary inline-flex items-center justify-center px-3 py-2 font-mono text-[11px] whitespace-nowrap"
+            >
+              Full Spec Teardown
+            </a>
+          </div>
+        </div>
+
+        <!-- LIVE REACTIVE SVG ELECTRICAL LOAD & LIFEPO4 RUNTIME GAUGE -->
+        <div class="panel-box p-3 sm:p-3.5">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="font-mono text-[10px] font-semibold uppercase tracking-wider" style="color:var(--muted)">
+              03 / LIVE INVERTER &amp; CELL DISCHARGE MONITOR
+            </span>
+            <span id="svg-gauge-note" class="font-mono text-[10px] tabular-nums" style="color:var(--accent)">
+              85% AC EFF · {topMatch.station.shortLabel}
+            </span>
+          </div>
+          <svg
+            id="load-gauge-svg"
+            viewBox="0 0 420 132"
+            class="w-full h-auto block"
+            role="img"
+            aria-label="Live electrical load, surge headroom, and LiFePO4 battery runtime meter"
+          >
+            <!-- Grid frame -->
+            <rect x="0.5" y="0.5" width="419" height="131" rx="3" fill="var(--bg)" stroke="var(--border)" />
+
+            <!-- Continuous Load Bar -->
+            <text x="12" y="20" fill="var(--muted)" font-family="var(--font-mono)" font-size="9">CONT LOAD VS INVERTER</text>
+            <text id="svg-cont-text" x="408" y="20" text-anchor="end" fill="var(--ink)" font-family="var(--font-mono)" font-size="10" font-weight="600">
+              {initialMetrics.continuousW}W / {topMatch.station.contW}W
+            </text>
+            <rect x="12" y="26" width="396" height="12" rx="2" fill="var(--surface-alt)" />
+            <rect id="svg-cont-bar" x="12" y="26" width="64" height="12" rx="2" fill="var(--accent)" />
+
+            <!-- Peak Surge Bar -->
+            <text x="12" y="57" fill="var(--muted)" font-family="var(--font-mono)" font-size="9">PEAK MOTOR SURGE DRAW</text>
+            <text id="svg-surge-text" x="408" y="57" text-anchor="end" fill="var(--warn)" font-family="var(--font-mono)" font-size="10" font-weight="600">
+              {initialMetrics.peakSurgeW}W / {topMatch.station.surgeW}W
+            </text>
+            <rect x="12" y="63" width="396" height="12" rx="2" fill="var(--surface-alt)" />
+            <rect id="svg-surge-bar" x="12" y="63" width="150" height="12" rx="2" fill="var(--warn)" />
+            <!-- Inverter continuous ceiling marker on surge bar -->
+            <line id="svg-cont-tick" x1="297" y1="61" x2="297" y2="77" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="2 2" />
+
+            <!-- LiFePO4 10-Cell Runtime Segmented Pack -->
+            <text x="12" y="95" fill="var(--muted)" font-family="var(--font-mono)" font-size="9">ESTIMATED BATTERY RUNTIME VS TARGET</text>
+            <text id="svg-runtime-text" x="408" y="95" text-anchor="end" fill="var(--accent)" font-family="var(--font-mono)" font-size="10" font-weight="600">
+              {topMatch.runtimeHours}h / {defaultHours}h TARGET
+            </text>
+            <g id="svg-battery-cells">
+              {Array.from({ length: 10 }).map((_, idx) => (
+                <rect
+                  data-cell-idx={idx}
+                  x={12 + idx * 40}
+                  y="102"
+                  width="36"
+                  height="18"
+                  rx="2"
+                  fill={idx < 8 ? 'var(--accent)' : 'var(--surface-alt)'}
+                  stroke="var(--border)"
+                />
+              ))}
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 16-MODEL PORTABLE POWER STATION HARDWARE SPEC MATRIX -->
+  <section id="matrix" data-track-sec="spec_matrix" class="mx-auto max-w-6xl px-3 py-6 sm:px-6 border-t" style="border-color:var(--border)">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+      <div>
+        <div class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--accent)">
+          HARDWARE BENCHMARK DATABASE
+        </div>
+        <h2 class="mt-0.5 text-xl sm:text-2xl font-medium" style="color:var(--ink)">
+          16-Model Portable Power Station Spec Matrix
+        </h2>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="sr-only" for="matrix-sort">Sort power stations</label>
+        <select
+          id="matrix-sort"
+          name="matrix_sort"
+          class="px-2.5 py-1.5 font-mono text-xs cursor-pointer"
+          style="background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);border-radius:4px"
+        >
+          <option value="match">Sort: Best Load Match</option>
+          <option value="wh-desc">Sort: Capacity Wh High–Low</option>
+          <option value="cont-desc">Sort: Continuous W High–Low</option>
+          <option value="weight-asc">Sort: Lightest Weight</option>
+          <option value="ups-asc">Sort: Fastest UPS ms</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Filter Bar (Zero rounded-full pill clutter: crisp 4px industrial switches) -->
+    <div class="panel-box p-2.5 mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by brand">
+        {['ALL', 'Anker SOLIX', 'EcoFlow', 'Jackery', 'Bluetti', 'Pecron'].map((b) => (
+          <button
+            type="button"
+            data-brand-filter={b}
+            aria-pressed={b === 'ALL' ? 'true' : 'false'}
+            class="brand-btn px-2.5 py-1 font-mono text-[11px] font-medium cursor-pointer"
+            style={
+              b === 'ALL'
+                ? 'background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);border-radius:3px'
+                : 'background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:3px'
+            }
+          >
+            {b}
+          </button>
+        ))}
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by electrical capability">
+        {[
+          ['all', 'All Tiers'],
+          ['fits', 'Fits Current Load'],
+          ['240v', '240V Split-Phase'],
+          ['ups10', '<= 10ms UPS'],
+        ].map(([val, label]) => (
+          <button
+            type="button"
+            data-cap-filter={val}
+            aria-pressed={val === 'all' ? 'true' : 'false'}
+            class="cap-btn px-2.5 py-1 font-mono text-[11px] font-medium cursor-pointer"
+            style={
+              val === 'all'
+                ? 'background:var(--surface-alt);color:var(--ink);border:1px solid var(--border-strong);border-radius:3px'
+                : 'background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:3px'
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <!-- Dense Hardware Spec Table -->
+    <div class="panel-box overflow-x-auto">
+      <table class="w-full text-left border-collapse min-w-[780px]">
+        <thead>
+          <tr class="border-b font-mono text-[10px] uppercase tracking-wider" style="border-color:var(--border);background:var(--bg);color:var(--muted)">
+            <th class="py-2.5 px-3">Model &amp; Chemistry</th>
+            <th class="py-2.5 px-2.5">Load Status</th>
+            <th class="py-2.5 px-2.5">Est. Runtime</th>
+            <th class="py-2.5 px-2.5">Capacity</th>
+            <th class="py-2.5 px-2.5">Cont / Surge</th>
+            <th class="py-2.5 px-2.5">UPS / Solar</th>
+            <th class="py-2.5 px-2.5">Weight</th>
+            <th class="py-2.5 px-3 text-right">Spec &amp; Price</th>
+          </tr>
+        </thead>
+        <tbody id="matrix-tbody" class="divide-y font-mono text-xs tabular-nums" style="border-color:var(--border)">
+          {initialRanked.map((m) => (
+            <tr
+              data-station-row={m.station.slug}
+              class="hover:bg-[var(--surface-alt)] transition-colors"
+              style="border-color:var(--border)"
+            >
+              <td class="py-2.5 px-3">
+                <a href={`/stations/${m.station.slug}/`} class="font-sans text-[13px] font-semibold hover:underline" style="color:var(--ink)">
+                  {m.station.fullName}
+                </a>
+                <div class="text-[10px]" style="color:var(--muted)">
+                  {m.station.chemistry} · {m.station.cycles} cyc · {m.station.voltageMode}
+                </div>
+              </td>
+              <td class="py-2.5 px-2.5" data-col-status>
+                <span
+                  class="inline-block px-1.5 py-0.5 text-[10px] font-bold"
+                  style={
+                    m.status === 'PASS'
+                      ? 'background:color-mix(in srgb, var(--accent) 15%, transparent);color:var(--accent);border:1px solid var(--accent);border-radius:3px'
+                      : m.status === 'TIGHT'
+                        ? 'background:color-mix(in srgb, var(--warn) 15%, transparent);color:var(--warn);border:1px solid var(--warn);border-radius:3px'
+                        : 'background:color-mix(in srgb, var(--danger) 15%, transparent);color:var(--danger);border:1px solid var(--danger);border-radius:3px'
+                  }
+                >
+                  {m.status}
+                </span>
+              </td>
+              <td class="py-2.5 px-2.5 font-semibold" data-col-runtime style="color:var(--ink)">
+                {m.runtimeHours > 0 ? `${m.runtimeHours}h` : 'DC Only'}
+              </td>
+              <td class="py-2.5 px-2.5" style="color:var(--ink)">{m.station.wh} Wh</td>
+              <td class="py-2.5 px-2.5" style="color:var(--ink)">
+                {m.station.contW}W / <span style="color:var(--muted)">{m.station.surgeW}W</span>
+              </td>
+              <td class="py-2.5 px-2.5" style="color:var(--muted)">
+                {m.station.upsMs !== null ? `${m.station.upsMs}ms` : 'N/A'} · {m.station.solarInputW}W
+              </td>
+              <td class="py-2.5 px-2.5" style="color:var(--muted)">{m.station.weightLbs} lbs</td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                <a
+                  href={`/stations/${m.station.slug}/`}
+                  class="inline-block px-2 py-1 text-[11px] mr-1.5 hover:underline"
+                  style="color:var(--muted)"
+                >
+                  Specs
+                </a>
+                <a
+                  href={`/api/go?p=${m.station.affiliateSlug}&pos=matrix_${m.station.slug}`}
+                  target="_blank"
+                  rel="sponsored nofollow noopener"
+                  class="inline-block px-2.5 py-1 text-[11px] font-semibold"
+                  style={
+                    m.station.affiliateSlug === 'anker-solix'
+                      ? 'background:var(--accent);color:var(--accent-ink);border-radius:4px'
+                      : 'background:var(--surface-alt);color:var(--ink);border:1px solid var(--border-strong);border-radius:4px'
+                  }
+                >
+                  Check →
+                </a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-2 font-mono text-[11px]" style="color:var(--muted)">
+      * Runtime formula models 85% AC inverter conversion efficiency (92% on DC-only) plus class-typical inverter standby tare (14W–35W). Affiliate links carry rel=&quot;sponsored&quot;.
+    </p>
+  </section>
+
+  <!-- 8 HEAD-TO-HEAD COMPARISONS -->
+  <section data-track-sec="comparisons" class="mx-auto max-w-6xl px-3 py-6 sm:px-6 border-t embed-hide" style="border-color:var(--border)">
+    <div class="flex items-end justify-between gap-2 mb-4">
+      <div>
+        <div class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--accent)">
+          DIRECT LAB-SPEC VERDICTS
+        </div>
+        <h2 class="mt-0.5 text-xl sm:text-2xl font-medium" style="color:var(--ink)">
+          8 Head-to-Head Power Station Comparisons
+        </h2>
+      </div>
+      <a href="/compare/" class="font-mono text-xs font-semibold hover:underline" style="color:var(--accent)">
+        All 8 Verdicts →
+      </a>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {COMPARISONS.map((c) => (
+        <a href={`/compare/${c.slug}/`} class="panel-box p-3.5 flex flex-col justify-between gap-2 hover:border-[var(--accent)] transition-colors">
+          <div>
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--accent)">
+              HEAD-TO-HEAD
+            </div>
+            <h3 class="mt-1 text-sm font-semibold leading-snug" style="color:var(--ink)">
+              {c.shortTitle}
+            </h3>
+            <p class="mt-1 text-xs leading-relaxed" style="color:var(--muted)">
+              {c.winnerHeadline}
+            </p>
+          </div>
+          <span class="font-mono text-[11px] font-semibold" style="color:var(--accent)">
+            Read Verdict →
+          </span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- 6 OUTAGE SCENARIO PLAYBOOKS -->
+  <section data-track-sec="outages" class="mx-auto max-w-6xl px-3 py-6 sm:px-6 border-t embed-hide" style="border-color:var(--border)">
+    <div class="flex items-end justify-between gap-2 mb-4">
+      <div>
+        <div class="font-mono text-[10px] font-semibold uppercase tracking-widest" style="color:var(--warn)">
+          REAL-WORLD BLACKOUT PLAYBOOKS
+        </div>
+        <h2 class="mt-0.5 text-xl sm:text-2xl font-medium" style="color:var(--ink)">
+          6 Outage Sizing &amp; Transfer Switch Guides
+        </h2>
+      </div>
+      <a href="/outages/" class="font-mono text-xs font-semibold hover:underline" style="color:var(--accent)">
+        All 6 Guides →
+      </a>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      {OUTAGES.map((o) => (
+        <a href={`/outages/${o.slug}/`} class="panel-box p-4 flex flex-col justify-between gap-2.5 hover:border-[var(--accent)] transition-colors">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--accent)">
+                {o.badge}
+              </span>
+              <span class="font-mono text-[10px] tabular-nums" style="color:var(--warn)">
+                {o.surgeW} surge
+              </span>
+            </div>
+            <h3 class="mt-1.5 text-sm font-semibold leading-snug" style="color:var(--ink)">
+              {o.shortTitle}
+            </h3>
+            <p class="mt-1 text-xs leading-relaxed" style="color:var(--muted)">
+              {o.description}
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t font-mono text-[11px]" style="border-color:var(--border)">
+            <span style="color:var(--muted)">Min: {o.recommendedMinWh}</span>
+            <span style="color:var(--accent)">Open Guide →</span>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- HOME INTEGRATION & SOLAR ACCESSORY BAR -->
+  <section data-track-sec="partners" class="mx-auto max-w-6xl px-3 py-6 sm:px-6 border-t embed-hide" style="border-color:var(--border)">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div class="panel-box p-4 flex flex-col justify-between gap-3">
+        <div>
+          <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--accent)">MULTI-DAY RECHARGE</div>
+          <h3 class="mt-1 text-sm font-semibold" style="color:var(--ink)">Anker SOLIX Solar Generator Kits</h3>
+          <p class="mt-1 text-xs leading-relaxed" style="color:var(--muted)">
+            Pair a 1 kWh to 3.8 kWh LiFePO4 station with 200W–400W foldable panels to turn an overnight battery into a multi-day outage rig.
+          </p>
+        </div>
+        <a
+          href="/api/go?p=anker-solar&pos=home_solar_card"
+          target="_blank"
+          rel="sponsored nofollow noopener"
+          class="ui-btn-secondary inline-flex items-center justify-center px-3 py-2 font-mono text-xs"
+        >
+          Check Solar Bundles →
+        </a>
+      </div>
+      <div class="panel-box p-4 flex flex-col justify-between gap-3">
+        <div>
+          <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--warn)">HOME CIRCUIT PANEL</div>
+          <h3 class="mt-1 text-sm font-semibold" style="color:var(--ink)">Reliance Controls 30A Transfer Kits</h3>
+          <p class="mt-1 text-xs leading-relaxed" style="color:var(--muted)">
+            Feed hardwired furnace blowers, kitchen circuits, and well pumps safely from a 240V L14-30 station with zero extension cords.
+          </p>
+        </div>
+        <a
+          href="/api/go?p=amazon-transfer-switch&pos=home_transfer_card"
+          target="_blank"
+          rel="sponsored nofollow noopener"
+          class="ui-btn-secondary inline-flex items-center justify-center px-3 py-2 font-mono text-xs"
+        >
+          View 30A Transfer Kits →
+        </a>
+      </div>
+      <div class="panel-box p-4 flex flex-col justify-between gap-3">
+        <div>
+          <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--muted)">PERMIT &amp; LOAD SCHEDULE</div>
+          <h3 class="mt-1 text-sm font-semibold" style="color:var(--ink)">Electrical Panel Load Diagrams</h3>
+          <p class="mt-1 text-xs leading-relaxed" style="color:var(--muted)">
+            Need an NEC-compliant critical-load subpanel schematic or single-line transfer switch diagram for local permit sign-off?
+          </p>
+        </div>
+        <a
+          href="/api/go?p=fiverr-electrician&pos=home_diagram_card"
+          target="_blank"
+          rel="sponsored nofollow noopener"
+          class="ui-btn-secondary inline-flex items-center justify-center px-3 py-2 font-mono text-xs"
+        >
+          Find Panel Drafters →
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Toast feedback banner -->
+  <div
+    id="bpg-toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-4 right-4 z-50 hidden px-3.5 py-2 font-mono text-xs font-semibold shadow-lg"
+    style="background:var(--accent);color:var(--accent-ink);border-radius:4px"
+  ></div>
+
+  <script id="bpg-data" type="application/json" set:html={JSON.stringify(clientPayload).replace(/</g, '\\u003c')} />
+
+  <script>
+    import { safeCopyText, markLivePreviewOnce } from '@mf/core/client/checkout';
+
+    interface ApplianceItem {
+      id: string;
+      shortName: string;
+      name: string;
+      runningW: number;
+      surgeW: number;
+      dutyCycle: number;
+      defaultOn: boolean;
+      requiresAc: boolean;
+    }
+
+    interface StationItem {
+      slug: string;
+      brand: string;
+      model: string;
+      fullName: string;
+      shortLabel: string;
+      wh: number;
+      maxExpandableWh: number;
+      contW: number;
+      surgeW: number;
+      chemistry: string;
+      cycles: number;
+      upsMs: number | null;
+      solarInputW: number;
+      weightLbs: number;
+      voltageMode: string;
+      affiliateSlug: string;
+      ctaLabel: string;
+      bestFor: string;
+    }
+
+    const rawEl = document.getElementById('bpg-data');
+    if (rawEl && rawEl.textContent) {
+      const payload = JSON.parse(rawEl.textContent) as {
+        appliances: ApplianceItem[];
+        stations: StationItem[];
+      };
+
+      const selected = new Set<string>(payload.appliances.filter((a) => a.defaultOn).map((a) => a.id));
+      let targetHours = 8;
+      let brandFilter = 'ALL';
+      let capFilter = 'all';
+      let sortMode = 'match';
+
+      // Hydrate URL parameters (?loads=cpap,fridge&hours=12) safely within bounds
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const loadsParam = params.get('loads');
+        if (loadsParam) {
+          const validIds = loadsParam
+            .split(',')
+            .map((s) => s.trim().toLowerCase())
+            .filter((id) => payload.appliances.some((a) => a.id === id));
+          if (validIds.length > 0) {
+            selected.clear();
+            validIds.forEach((id) => selected.add(id));
+          }
+        }
+        const hParam = Number(params.get('hours'));
+        if ([4, 8, 12, 24, 48].includes(hParam)) {
+          targetHours = hParam;
+        }
+      } catch {}
+
+      const toastEl = document.getElementById('bpg-toast');
+      let toastTimer = 0;
+      function showToast(msg: string) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => toastEl.classList.add('hidden'), 2600);
+      }
+
+      function calcMetrics() {
+        const active = payload.appliances.filter((a) => selected.has(a.id));
+        const continuousW = active.reduce((s, a) => s + a.runningW, 0);
+        const averageW = Math.round(active.reduce((s, a) => s + a.runningW * a.dutyCycle, 0));
+        let maxDelta = 0;
+        for (const a of active) {
+          const d = Math.max(0, a.surgeW - a.runningW);
+          if (d > maxDelta) maxDelta = d;
+        }
+        const peakSurgeW = continuousW + maxDelta;
+        const requiresAc = active.some((a) => a.requiresAc);
+        const eff = requiresAc ? 0.85 : 0.92;
+        const requiredWh = averageW > 0 ? Math.ceil((averageW * targetHours) / eff) : 0;
+        return { active, continuousW, averageW, peakSurgeW, requiresAc, requiredWh };
+      }
+
+      function evaluate(st: StationItem, m: ReturnType<typeof calcMetrics>) {
+        const dcBlocked = m.requiresAc && st.voltageMode === 'DC Only';
+        const eff = st.voltageMode === 'DC Only' ? 0.92 : 0.85;
+        const idleTareW = st.voltageMode === 'DC Only' ? 3 : st.wh >= 3000 ? 35 : st.wh >= 2000 ? 22 : 14;
+        const runtimeHours =
+          m.averageW <= 0 || dcBlocked ? 0 : Number(((st.wh * eff) / (m.averageW + idleTareW)).toFixed(1));
+        const contMarginW = st.contW - m.continuousW;
+        const surgeMarginW = st.surgeW - m.peakSurgeW;
+
+        let status: 'PASS' | 'TIGHT' | 'OVERLOAD' = 'PASS';
+        if (dcBlocked || contMarginW < 0 || surgeMarginW < 0) {
+          status = 'OVERLOAD';
+        } else if (contMarginW < st.contW * 0.15 || surgeMarginW < 250 || runtimeHours < targetHours * 0.85) {
+          status = 'TIGHT';
+        }
+
+        const meetsTarget = !dcBlocked && runtimeHours >= targetHours;
+        let score = 0;
+        if (status === 'OVERLOAD') {
+          score = -1000 + contMarginW;
+        } else {
+          score += status === 'PASS' ? 500 : 250;
+          if (meetsTarget) score += 250;
+          else score += Math.min(200, Math.round((runtimeHours / Math.max(1, targetHours)) * 200));
+
+          const oversizeRatio = m.requiredWh > 0 ? st.wh / m.requiredWh : 1;
+          if (oversizeRatio >= 0.95 && oversizeRatio <= 1.8) score += 120;
+          else if (oversizeRatio > 1.8 && oversizeRatio <= 3.0) score += 60;
+          else if (oversizeRatio > 3.0) score += 15;
+
+          if (st.chemistry === 'LiFePO4') score += 30;
+          if (st.affiliateSlug === 'anker-solix') score += 18;
+        }
+
+        return { station: st, runtimeHours, contMarginW, surgeMarginW, status, score };
+      }
+
+      let latestTopSummary = '';
+
+      function render() {
+        const m = calcMetrics();
+        const evaluated = payload.stations.map((s) => evaluate(s, m));
+        const byBest = [...evaluated].sort((a, b) => b.score - a.score);
+        const top = byBest[0];
+
+        // 1. Sync Appliance Switch Buttons
+        document.querySelectorAll<HTMLButtonElement>('[data-appliance-id]').forEach((btn) => {
+          const id = btn.dataset.applianceId || '';
+          const on = selected.has(id);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          const led = btn.querySelector<HTMLElement>('[data-led]');
+          if (led) led.style.background = on ? 'var(--accent)' : 'var(--border-strong)';
+        });
+
+        // 2. Sync Target Hours Buttons
+        document.querySelectorAll<HTMLButtonElement>('[data-hours-btn]').forEach((btn) => {
+          const h = Number(btn.dataset.hoursBtn);
+          const active = h === targetHours;
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.style.background = active ? 'var(--accent)' : 'var(--bg)';
+          btn.style.color = active ? 'var(--accent-ink)' : 'var(--muted)';
+          btn.style.borderColor = active ? 'var(--accent)' : 'var(--border)';
+        });
+
+        // 3. Update Numeric Readouts
+        const setTxt = (id: string, val: string) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+        setTxt('readout-cont', `${m.continuousW}W`);
+        setTxt('readout-surge', `${m.peakSurgeW}W`);
+        setTxt('readout-avg', `${m.averageW}W`);
+        setTxt('readout-wh', `${m.requiredWh}Wh`);
+
+        // 4. Update Top Matched Power Station Box (Zero nested parentheses)
+        if (top) {
+          const runtimeLabel = m.averageW === 0 ? 'Select a Load' : `${top.runtimeHours} hrs Est. Runtime`;
+          setTxt('match-headline', `${top.station.fullName} — ${runtimeLabel}`);
+          const marginTxt = top.surgeMarginW >= 0 ? `+${top.surgeMarginW}W surge headroom` : `${top.surgeMarginW}W surge deficit`;
+          setTxt(
+            'match-summary',
+            `${top.station.wh}Wh ${top.station.chemistry} · ${top.station.contW}W cont / ${top.station.surgeW}W surge · ${marginTxt}`
+          );
+          latestTopSummary = `${top.station.fullName}: ${runtimeLabel} for ${m.continuousW}W continuous / ${m.peakSurgeW}W surge load.`;
+
+          const badge = document.getElementById('match-status-badge');
+          if (badge) {
+            badge.textContent = top.status;
+            const color = top.status === 'PASS' ? 'var(--accent)' : top.status === 'TIGHT' ? 'var(--warn)' : 'var(--danger)';
+            badge.style.color = color;
+            badge.style.borderColor = color;
+            badge.style.background = `color-mix(in srgb, ${color} 16%, transparent)`;
+          }
+
+          const cta = document.getElementById('hero-affiliate-cta') as HTMLAnchorElement | null;
+          if (cta) {
+            cta.href = `/api/go?p=${top.station.affiliateSlug}&pos=hero_match`;
+            cta.textContent =
+              top.station.affiliateSlug === 'anker-solix'
+                ? 'Check Anker SOLIX →'
+                : `Check ${top.station.shortLabel} →`;
+          }
+          const tdLink = document.getElementById('hero-teardown-link') as HTMLAnchorElement | null;
+          if (tdLink) tdLink.href = `/stations/${top.station.slug}/`;
+
+          // 5. Mutate Live Reactive SVG Geometry
+          setTxt('svg-gauge-note', `${top.station.voltageMode === 'DC Only' ? '92% DC' : '85% AC'} EFF · ${top.station.shortLabel}`);
+          setTxt('svg-cont-text', `${m.continuousW}W / ${top.station.contW}W`);
+          setTxt('svg-surge-text', `${m.peakSurgeW}W / ${top.station.surgeW}W`);
+          setTxt('svg-runtime-text', `${top.runtimeHours}h / ${targetHours}h TARGET`);
+
+          const contRatio = Math.min(1, m.continuousW / Math.max(1, top.station.contW));
+          const surgeRatio = Math.min(1, m.peakSurgeW / Math.max(1, top.station.surgeW));
+          const contTickRatio = Math.min(1, top.station.contW / Math.max(1, top.station.surgeW));
+
+          const contBar = document.getElementById('svg-cont-bar');
+          if (contBar) {
+            contBar.setAttribute('width', String(Math.max(4, Math.round(contRatio * 396))));
+            contBar.setAttribute('fill', contRatio > 0.9 ? 'var(--danger)' : contRatio > 0.75 ? 'var(--warn)' : 'var(--accent)');
+          }
+          const surgeBar = document.getElementById('svg-surge-bar');
+          if (surgeBar) {
+            surgeBar.setAttribute('width', String(Math.max(4, Math.round(surgeRatio * 396))));
+            surgeBar.setAttribute('fill', surgeRatio > 0.95 ? 'var(--danger)' : 'var(--warn)');
+          }
+          const contTick = document.getElementById('svg-cont-tick');
+          if (contTick) {
+            const tickX = String(Math.round(12 + contTickRatio * 396));
+            contTick.setAttribute('x1', tickX);
+            contTick.setAttribute('x2', tickX);
+          }
+
+          const fillCells = m.averageW === 0 ? 10 : Math.min(10, Math.max(0, Math.round((top.runtimeHours / Math.max(1, targetHours)) * 10)));
+          document.querySelectorAll<SVGRectElement>('#svg-battery-cells rect[data-cell-idx]').forEach((cell) => {
+            const idx = Number(cell.getAttribute('data-cell-idx'));
+            if (idx < fillCells) {
+              cell.setAttribute('fill', fillCells <= 3 ? 'var(--danger)' : fillCells <= 6 ? 'var(--warn)' : 'var(--accent)');
+            } else {
+              cell.setAttribute('fill', 'var(--surface-alt)');
+            }
+          });
+        }
+
+        // 6. Filter & Sort 16-Model Spec Matrix
+        let rows = evaluated.filter((item) => {
+          if (brandFilter !== 'ALL' && item.station.brand !== brandFilter) return false;
+          if (capFilter === 'fits' && item.status === 'OVERLOAD') return false;
+          if (capFilter === '240v' && item.station.voltageMode !== '120V/240V') return false;
+          if (capFilter === 'ups10' && (item.station.upsMs === null || item.station.upsMs > 10)) return false;
+          return true;
+        });
+
+        rows.sort((a, b) => {
+          if (sortMode === 'wh-desc') return b.station.wh - a.station.wh;
+          if (sortMode === 'cont-desc') return b.station.contW - a.station.contW;
+          if (sortMode === 'weight-asc') return a.station.weightLbs - b.station.weightLbs;
+          if (sortMode === 'ups-asc') return (a.station.upsMs ?? 999) - (b.station.upsMs ?? 999);
+          return b.score - a.score;
+        });
+
+        const tbody = document.getElementById('matrix-tbody');
+        if (tbody) {
+          const rowMap = new Map<string, HTMLTableRowElement>();
+          tbody.querySelectorAll<HTMLTableRowElement>('tr[data-station-row]').forEach((tr) => {
+            const slug = tr.dataset.stationRow || '';
+            rowMap.set(slug, tr);
+            tr.style.display = 'none';
+          });
+
+          rows.forEach((item) => {
+            const tr = rowMap.get(item.station.slug);
+            if (!tr) return;
+            tr.style.display = '';
+            const stCell = tr.querySelector<HTMLElement>('[data-col-status] span');
+            if (stCell) {
+              stCell.textContent = item.status;
+              const col = item.status === 'PASS' ? 'var(--accent)' : item.status === 'TIGHT' ? 'var(--warn)' : 'var(--danger)';
+              stCell.style.color = col;
+              stCell.style.borderColor = col;
+              stCell.style.background = `color-mix(in srgb, ${col} 15%, transparent)`;
+            }
+            const rtCell = tr.querySelector<HTMLElement>('[data-col-runtime]');
+            if (rtCell) {
+              rtCell.textContent =
+                m.averageW === 0
+                  ? '—'
+                  : item.station.voltageMode === 'DC Only' && m.requiresAc
+                    ? 'DC Only'
+                    : `${item.runtimeHours}h`;
+            }
+            tbody.appendChild(tr);
+          });
+        }
+      }
+
+      // Bind Appliance Switches
+      document.querySelectorAll<HTMLButtonElement>('[data-appliance-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.applianceId || '';
+          if (selected.has(id)) selected.delete(id);
+          else selected.add(id);
+          markLivePreviewOnce(`switch_${id}`);
+          render();
+        });
+      });
+
+      // Bind Target Hours Buttons
+      document.querySelectorAll<HTMLButtonElement>('[data-hours-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          targetHours = Number(btn.dataset.hoursBtn) || 8;
+          markLivePreviewOnce(`hours_${targetHours}`);
+          render();
+        });
+      });
+
+      // Bind Brand Filters
+      document.querySelectorAll<HTMLButtonElement>('[data-brand-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          brandFilter = btn.dataset.brandFilter || 'ALL';
+          document.querySelectorAll<HTMLButtonElement>('[data-brand-filter]').forEach((b) => {
+            const act = b.dataset.brandFilter === brandFilter;
+            b.setAttribute('aria-pressed', act ? 'true' : 'false');
+            b.style.background = act ? 'var(--accent)' : 'var(--bg)';
+            b.style.color = act ? 'var(--accent-ink)' : 'var(--muted)';
+            b.style.borderColor = act ? 'var(--accent)' : 'var(--border)';
+          });
+          markLivePreviewOnce(`brand_${brandFilter}`);
+          render();
+        });
+      });
+
+      // Bind Capability Filters
+      document.querySelectorAll<HTMLButtonElement>('[data-cap-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          capFilter = btn.dataset.capFilter || 'all';
+          document.querySelectorAll<HTMLButtonElement>('[data-cap-filter]').forEach((b) => {
+            const act = b.dataset.capFilter === capFilter;
+            b.setAttribute('aria-pressed', act ? 'true' : 'false');
+            b.style.background = act ? 'var(--surface-alt)' : 'var(--bg)';
+            b.style.color = act ? 'var(--ink)' : 'var(--muted)';
+            b.style.borderColor = act ? 'var(--border-strong)' : 'var(--border)';
+          });
+          render();
+        });
+      });
+
+      // Bind Sort
+      const sortEl = document.getElementById('matrix-sort') as HTMLSelectElement | null;
+      if (sortEl) {
+        sortEl.addEventListener('change', () => {
+          sortMode = sortEl.value;
+          render();
+        });
+      }
+
+      // Share Verdict Button (Safari-safe via @mf/core safeCopyText)
+      const shareBtn = document.getElementById('btn-share-verdict');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', async () => {
+          const loads = Array.from(selected).join(',');
+          const shareUrl = `${window.location.origin}/?loads=${encodeURIComponent(loads)}&hours=${targetHours}`;
+          const shareText = `${latestTopSummary}\n${shareUrl}`;
+          if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            try {
+              await navigator.share({ title: 'BackupPowerGrid Load Verdict', text: latestTopSummary, url: shareUrl });
+              return;
+            } catch {}
+          }
+          const ok = await safeCopyText(shareText);
+          showToast(ok ? 'Verdict & link copied!' : 'Copy failed — copy URL from address bar.');
+        });
+      }
+
+      // <> Embed Button (Safari-safe via @mf/core safeCopyText)
+      const embedBtn = document.getElementById('btn-copy-embed');
+      if (embedBtn) {
+        embedBtn.addEventListener('click', async () => {
+          const loads = Array.from(selected).join(',');
+          const iframeSrc = `https://backuppowergrid.com/?embed=1&loads=${encodeURIComponent(loads)}&hours=${targetHours}`;
+          const snippet = `<iframe src="${iframeSrc}" title="BackupPowerGrid Portable Power Station Load Calculator" width="100%" height="680" style="border:1px solid #2A2A2A;border-radius:4px;" loading="lazy"></iframe>`;
+          const ok = await safeCopyText(snippet);
+          showToast(ok ? 'Embed <iframe> snippet copied!' : 'Unable to copy embed snippet.');
+        });
+      }
+
+      render();
+    }
+  </script>
+</BaseLayout>
